@@ -1,0 +1,2 @@
+-- Live projects start empty. Fictional questions and observations are isolated in lib/seed.ts.
+-- Create pilot communities and public locations through the application after migration.

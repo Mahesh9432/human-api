@@ -1,15 +1,12 @@
 "use client";
-import { createBrowserClient } from "@supabase/ssr";
 import { CircleAlert, Mic, MicOff, Moon, Sun, Volume2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { locales, type Language, type Snapshot } from "@/lib/domain";
 
-export async function api<T>(path:string, method="GET", data?:unknown):Promise<T> {
-  const response=await fetch("/api"+path,{method,cache:"no-store",...(data===undefined?{}:{headers:{"Content-Type":"application/json"},body:JSON.stringify(data)})});
-  const result=await response.json();
-  if (!response.ok) throw Object.assign(new Error(result.error?.message??"The request failed."),{status:response.status,details:result.error?.details});
-  return result.data as T;
-}
+import { api } from "@/lib/client-api";
+import { subscribeToActivity } from "@/lib/client-realtime";
+export { api };
+
 export function useSnapshot(fast=false) {
   const [state,setState]=useState<Snapshot|null>(null);
   const [error,setError]=useState("");
@@ -24,14 +21,12 @@ export function useSnapshot(fast=false) {
     if(!state) return;
     let timer:ReturnType<typeof setTimeout>|undefined;
     const interval=setInterval(()=>{if(document.visibilityState==="visible") void refresh();},state.demo?(fast?650:8000):30_000);
-    const url=process.env.NEXT_PUBLIC_SUPABASE_URL, key=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-    if (state.demo || !url || !key || !state.profile) return ()=>clearInterval(interval);
-    const client=createBrowserClient(url,key);
-    const channel=client.channel("human-api-activity").on("postgres_changes",{event:"INSERT",schema:"public",table:"activity_signals"},()=>{
+    if (state.demo || !state.profile) return ()=>clearInterval(interval);
+    const unsubscribe=subscribeToActivity(()=>{
       clearTimeout(timer);
       timer=setTimeout(()=>void refresh(),220);
-    }).subscribe();
-    return ()=>{clearInterval(interval);clearTimeout(timer);void client.removeChannel(channel);};
+    });
+    return ()=>{clearInterval(interval);clearTimeout(timer);unsubscribe?.();};
   },[state?.demo,state?.profile?.id,fast,refresh]); // eslint-disable-line react-hooks/exhaustive-deps
   return {state,error,loaded,refresh};
 }

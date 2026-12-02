@@ -2,6 +2,8 @@
 
 **The real world, now searchable.** Human API connects questions about public places to people who can observe current conditions. It was built around Pune and supports submissions in English, Hindi, and Marathi.
 
+[Open the browser demo](https://mahesh9432.github.io/human-api/).
+
 Search engines can find a library’s hours. Human API can ask available members of that library’s community whether there is room to study now. The answer shows the time, contributing observations, disagreements, and a descriptive confidence level.
 
 ## Run locally
@@ -23,6 +25,10 @@ Open http://localhost:3000 for the landing page, http://localhost:3000/app for t
 - Gemini classification, synthesis, translation, and photo context through the Google Gen AI SDK. The app validates structured output and can display stored observations when Gemini is unavailable.
 - Deterministic confidence and freshness rules, private evidence access, moderation, account controls, contribution points, and achievements.
 - Leaflet public-place clustering and list views, Recharts activity, Motion network transitions, installed-font Geist, theme switching, voice dictation and read-aloud where supported, and a PWA offline page.
+
+## GitHub Pages demo
+
+Run `npm run build:pages` and commit the generated `index.html`, `pages-assets/`, and `.nojekyll` files to update the GitHub Pages site. The browser build uses the same screens and fictional scenarios, with demo state stored locally in each browser. Use the Next.js deployment for shared observations, live authentication, and Gemini.
 
 ## Configure live mode
 

@@ -1,4 +1,4 @@
-# Human API — College pilot
+# Human API
 
 **Know before you go.** Ask people who are already at a campus facility, get real observations, and see recent answers in Campus Pulse. This version is intentionally small: four screens, no credits, payments, GPS, admin dashboard, fake responders or proactive status posts.
 

@@ -1,0 +1,3 @@
+# Prototype continuation instructions
+
+Keep this application intentionally small. Run npm install, npm test, npm run build and npm run dev. Verify two real browser sessions with different names on the same backend; do not simulate responders. Configure Gemini and Firebase only using credentials supplied by the developer. Keep private keys in .env. Inspect mobile at 360px and desktop at 1440px. Fix blockers without adding credits, GPS, payments, leaderboards, proactive updates, or admin screens. Prioritize correct data and clear empty states. Preserve the warm ivory and forest-green design, search-first homepage, Campus Pulse, Explore, Respond and Profile. Never mark a single answer verified. Record actual test results and any external configuration needed.

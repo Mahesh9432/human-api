@@ -1,100 +1,53 @@
-# Human API
+# Human API — College pilot
 
-**The real world, now searchable.** Human API connects questions about public places to people who can observe current conditions. It was built around Pune and supports submissions in English, Hindi, and Marathi.
+**Know before you go.** Ask people who are already at a campus facility, get real observations, and see recent answers in Campus Pulse. This version is intentionally small: four screens, no credits, payments, GPS, admin dashboard, fake responders or proactive status posts.
 
-[Open the browser demo](https://mahesh9432.github.io/human-api/).
+## Run a real two-device prototype
 
-Search engines can find a library’s hours. Human API can ask available members of that library’s community whether there is room to study now. The answer shows the time, contributing observations, disagreements, and a descriptive confidence level.
-
-## Run locally
-
-Use Node.js 22 or later.
+Requires Node.js 22+. From the project directory:
 
 ```bash
-npm ci
+npm install
 npm run dev
 ```
 
-Open http://localhost:3000 for the landing page, http://localhost:3000/app for the workspace, or http://localhost:3000/demo for the six interactive scenarios. Demo mode starts without credentials. It contains three fictional communities, 21 fictional users, 26 public-place examples, 42 questions and over 80 observations. Use fictional credentials when testing registration.
+Open http://localhost:3000. On two phones connected to the same Wi-Fi as the development computer, open http://COMPUTER_LAN_IP:3000 (find your IP with ipconfig or ip addr; allow port 3000 through the private-network firewall if required). Use two different display names, campus code CAMPUS. Both use the same server and stored data; no simulated replies. Local pilot identities are self-reported, not verified. Do not expose the local pilot to the public internet. The server stores data in .data/state.json, excluded from Git.
 
-## What is included
+1. On phone B, check in at Library.
+2. On phone A, ask "Is there a free seat in the library?"
+3. On B, open Respond and submit a real observation.
+4. On A, watch the answer and Campus Pulse update automatically (polling every two seconds).
+5. A third distinct account can submit an agreeing observation to demonstrate community confirmation. Two accounts suffice for one unconfirmed observation, not multi-person agreement.
 
-- Next.js App Router and React workspaces for search, feeds, questions, responders, maps, communities, rankings, saved places, activity, notification preferences, and privacy controls.
-- PostGIS responder matching with consent, recent approximate presence, community membership, experience, availability, notification limits, blocking, and quiet hours.
-- Supabase Auth, Postgres, Storage, and Realtime. Live writes are mediated by server-side commands. Browser subscriptions receive access-controlled change signals and fetch canonical data through the API.
-- Gemini classification, synthesis, translation, and photo context through the Google Gen AI SDK. The app validates structured output and can display stored observations when Gemini is unavailable.
-- Deterministic confidence and freshness rules, private evidence access, moderation, account controls, contribution points, and achievements.
-- Leaflet public-place clustering and list views, Recharts activity, Motion network transitions, installed-font Geist, theme switching, voice dictation and read-aloud where supported, and a PWA offline page.
+Check-ins expire after 30 minutes; questions after 10 minutes. Answers remain in Explore but expired questions are omitted from Campus Pulse. A repeated exact question at the same location is reused within its active period. Photos are optional compressed JPEG evidence; do not photograph identifiable people. Community confirmation means matching short responses, not proof; distinct accounts can still collude. Differing responses remain unconfirmed. No proactive status updates.
 
-## GitHub Pages demo
+## Add Gemini
 
-Run `npm run build:pages` and commit the generated `index.html`, `pages-assets/`, and `.nojekyll` files to update the GitHub Pages site. The browser build uses the same screens and fictional scenarios, with demo state stored locally in each browser. Use the Next.js deployment for shared observations, live authentication, and Gemini.
+Copy .env.example to .env. Add GEMINI_API_KEY from Google AI Studio and GEMINI_MODEL set to a model available to your account (without the models/ prefix). Restart the server. The server classifies questions, suggests response options, summarizes real observations and can consider optional photos. API key stays server-side. If unavailable, the app uses keyword routing, manual location selection and direct observations. Photos sent to Gemini are external processing; only use appropriate public facility images. AI output is fallible and not an authentication mechanism.
 
-## Configure live mode
+## Enable Google sign-in + shared Firestore
 
-Copy `.env.example` to `.env.local`. Set `NEXT_PUBLIC_DEMO_MODE=false` and provide all three Supabase values.
+In Firebase console create a project, enable Google under Authentication, create a Web App and Firestore database. Set Firebase configuration values from the web app into .env. Add a server-side service account using GOOGLE_APPLICATION_CREDENTIALS or FIREBASE_SERVICE_ACCOUNT_JSON, never commit credentials. Set a private CAMPUS_CODE (not CAMPUS). Add the deployment domain to Firebase authorized domains. Deploy the provided Firestore rules to a dedicated prototype project (deny direct client access; server uses Admin SDK). The backend checks Google ID tokens, campus membership and check-in eligibility. Data collections are human_api_v2_profiles and human_api_v2_questions. Clients poll the server; Firestore transactions protect against concurrent duplicate responses. This is a single-campus pilot; a future version can add community IDs and separate memberships. Keep the college code private.
 
-| Variable | Use |
-| --- | --- |
-| `NEXT_PUBLIC_APP_URL` | Application origin for OAuth and email confirmation. Use the exact HTTPS deployment origin in production. |
-| `NEXT_PUBLIC_DEMO_MODE` | Defaults to demo. The explicit value `false` plus Supabase configuration enables live mode. |
-| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL. |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase publishable or legacy anon key. |
-| `SUPABASE_SERVICE_ROLE_KEY` | Private server credential for guarded database RPCs and evidence access. |
-| `GEMINI_API_KEY`, `GEMINI_MODEL` | Optional private API key and model identifier for Google Gen AI. Choose a model with structured-output and multimodal support. |
-| `NEXT_PUBLIC_GOOGLE_OAUTH` | Optional Google sign-in. Enable the provider in Supabase first. |
-| `DEMO_SESSION_SECRET`, `DEMO_DATA_DIR` | Optional stable demo signing key and writable demo-state directory. |
-| `NEXT_PUBLIC_MAP_TILE_URL`, `NEXT_PUBLIC_MAP_ATTRIBUTION` | Optional OSM-compatible tile URL and attribution. See the provider’s terms. |
-| `CRON_SECRET` | Bearer secret for the expiration and cleanup endpoint. |
+Use HTTPS for public deployments and a Node hosting service that supports a continuously running Express server (e.g. Render or Railway). Configure environment variables in the host dashboard, build with npm install && npm run build, start with npm start. For a production public deployment, use Firebase mode, a private access code, HTTPS and appropriate moderation/rate limits. Google sign-in requires an authorized origin; use the local-name mode for quick LAN demos. GitHub Pages cannot run this Node backend; the old static Pages link is not a live deployment of this version.
 
-Create a Supabase project or start a local Supabase stack, then apply the migrations. Configure Auth Site URL and the allowed `/auth/callback` redirect. Sign up the first user and confirm their email. From a trusted SQL session, grant that account the administrator role.
+## Project structure
 
-```bash
-npx supabase link --project-ref YOUR_PROJECT_REF
-npx supabase db push
-```
-
-```sql
-update public.profiles set role = 'admin'
-where id = 'YOUR_CONFIRMED_AUTH_USER_UUID';
-```
-
-Create a community and add public places through its detail view. For a two-account pilot, join the same community as the responder, enable availability, ask from the other account, then submit an observation from the request. See [deployment](docs/DEPLOYMENT.md) for Vercel configuration.
+- src/main.jsx — responsive React interface
+- src/style.css — warm editorial design system
+- server/index.js — HTTP API, validation, authentication and routing
+- server/core.js — deterministic freshness, eligibility and agreement rules
+- server/store.js — local JSON or Firestore persistence
+- server/ai.js — optional Gemini integration
+- test/core.test.js — core logic tests
+- firestore.rules — server-only Firestore access
 
 ## Checks
 
 ```bash
-npm run lint
-npm run typecheck
 npm test
 npm run build
-npx playwright install chromium
-npm run test:e2e
+npm start
 ```
 
-Use `HUMAN_API_TEST_PRODUCTION=1 npm run test:e2e` after building to run the browser suite against the production server. Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` if using a system Chromium. On a migrated disposable database, `psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/database.sql` checks PostGIS matching, authorization, grounding, scoring, and RLS inside a rollback transaction.
-
-## Repository layout
-
-```text
-app/                  App Router pages, route guards, Auth callback, JSON API
-components/           Landing, workspace, question, map, demo, and admin interfaces
-lib/                  Domain rules, repositories, Supabase adapter, Gemini, fictional seeds
-public/               PWA manifest, icons, service worker, and offline page
-supabase/             Local configuration and migration files
-tests/                TypeScript tests, Playwright specs, and PostgreSQL assertions
-docs/                 Architecture, operations, API, and presentation
-```
-
-## Current limits and roadmap
-
-- Demo sessions use signed cookies and local files. Serverless instances can lose local state. The demo uses deterministic scripted answers, with no real-world claims.
-- Live Gemini and Supabase hosted integration require your credentials and project. SQL verification can run against a local PostgreSQL/PostGIS instance with Supabase-compatible Auth and Storage schemas.
-- Browser speech support depends on the device and browser. Without Gemini, translation is limited to a few canned phrases and observations retain their original language.
-- Weekly challenges track helpful ratings, and the activity page shows the current participation streak. Scheduled briefing delivery and push when the app is closed are future features. The daily briefing is available on the Saved page.
-- Duplicate discovery is location-scoped text similarity, with optional Gemini normalization. Live feed pagination currently operates within a bounded recent window.
-- Before running a public pilot, validate data retention, load, email delivery, the selected tile provider, human moderation coverage, and accessibility with actual participants.
-
-## Documentation
-
-[Architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [Database](docs/DATABASE.md) · [Security](docs/SECURITY.md) · [Deployment](docs/DEPLOYMENT.md) · [Hackathon demo script](docs/HACKATHON_DEMO.md) · [Product vision](docs/PRODUCT_VISION.md)
+Known limits: local JSON mode is single-process; rate limiting is in-memory; name-only accounts are not secure identity; no guarantee that a human observation is accurate; no push notifications, precise location or advanced moderation. Polling is near-real-time, not push. Gemini and Firebase require credentials for live verification. Older platform source is preserved in archive/full-platform.

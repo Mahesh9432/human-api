@@ -36,7 +36,7 @@ export function setTheme(type:"dark"|"light") {
 }
 export function ThemeInit() {
   useEffect(()=>{
-    setTheme(localStorage.getItem("human-api-theme")==="light"?"light":"dark");
+    setTheme(localStorage.getItem("human-api-theme")==="dark"?"dark":"light");
     if ("serviceWorker" in navigator && process.env.NODE_ENV==="production") void navigator.serviceWorker.register("/service-worker.js").catch(()=>{});
   },[]);
   return null;

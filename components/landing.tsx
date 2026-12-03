@@ -4,7 +4,7 @@ import { Activity, AudioLines, BookOpen, Bus, ChevronDown, CircleHelp, Clock3, G
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Brand, ModeBadge } from "./brand";
-import { NetworkMap } from "./network";
+
 import { ThemeButton, VoiceButton } from "./client";
 
 const examples=[
@@ -22,12 +22,12 @@ const questions=[
 export function PublicNav({demo}:{demo:boolean}) {
   return <header className="site-header"><nav className="shell top-nav" aria-label="Main navigation">
     <Brand/>
-    <div className="top-links"><Link href="/#how">How it works</Link><Link href="/#examples">Explore</Link><Link href="/#trust">Privacy</Link></div>
+    <div className="top-links"><Link href="/#how">How it works</Link><Link href="/app/explore">Explore</Link><Link href="/#trust">Privacy</Link></div>
     <div className="top-actions"><ThemeButton/><Link className="text-link sign-in" href="/login">Sign in</Link><Link className="button button-primary" href={demo?"/demo":"/app"}>{demo?"Try the demo":"Open Human API"}</Link></div>
   </nav></header>;
 }
 export function PublicFooter() {
-  return <footer className="site-footer"><div className="shell footer-inner"><Brand/><span>Built for the places we share.</span><nav aria-label="Footer"><Link href="/about">About</Link><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link><Link href="/help">Help</Link></nav></div></footer>;
+  return <footer className="site-footer"><div className="shell footer-inner"><Brand/><span>Real people. Real places. Real-time answers.</span><nav aria-label="Footer"><Link href="/about">About</Link><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link><Link href="/help">Help</Link></nav></div></footer>;
 }
 export function Landing({demo}:{demo:boolean}) {
   const [search,setSearch]=useState("");
@@ -38,22 +38,22 @@ export function Landing({demo}:{demo:boolean}) {
     <main>
       <section className="hero shell">
         <div className="hero-copy">
-          <span className="hero-label"><Radio size={15}/> COMMUNITY-POWERED SEARCH</span>
-          <h1>Search the world <span>beyond the internet.</span></h1>
-          <p className="hero-description">Human API connects real-world questions with people who are already there, turning community observations into timely answers.</p>
+          <span className="hero-label"><MapPin size={15}/> Pune, India · Example locality</span>
+          <h1>The world has answers. <span>Just ask.</span></h1>
+          <p className="hero-description">Find out what’s happening around you through people who are already there.</p>
           <form className="hero-search" onSubmit={e=>{e.preventDefault();if(search.trim())go(search);}}>
-            <Search size={20} className="search-icon"/><input aria-label="Ask about a public place" placeholder="Ask anything about the world around you…" value={search} onChange={e=>setSearch(e.target.value)} required minLength={5} maxLength={500}/>
+            <Search size={20} className="search-icon"/><input aria-label="Ask about a public place" placeholder="Ask about a place…" value={search} onChange={e=>setSearch(e.target.value)} required minLength={5} maxLength={500}/>
             <VoiceButton language="en" onText={setSearch} onError={setNotice}/>
             <button className="button button-primary search-submit" type="submit">Ask <span className="wide-text">now</span></button>
           </form>
           {notice&&<span className="input-note" role="status">{notice}</span>}
           <div className="hero-suggestions"><span>Try asking</span>{examples.map(({icon:Icon,label,text})=><button onClick={()=>go(text)} className="chip" key={label}><Icon size={14}/>{label}</button>)}</div>
-          <div className="hero-details"><span><MapPin size={15}/> Pune, India</span><span><Globe2 size={15}/> English · हिन्दी · मराठी</span><span><ShieldCheck size={15}/> Privacy by design</span></div>
+          <div className="hero-details"><span><Globe2 size={15}/> English · हिन्दी · मराठी</span><span><ShieldCheck size={15}/> Privacy by design</span></div>
         </div>
-        <NetworkMap/>
+        
       </section>
       <section className="shell section section-feed" id="examples">
-        <div className="section-title"><div><span className="eyebrow"><Activity size={15}/> COMMUNITY FEED</span><h2>See what’s happening</h2></div><div className="section-title-actions"><ModeBadge/><Link href="/app/explore" className="button button-neutral">Explore questions</Link></div></div>
+        <div className="section-title"><div><span className="eyebrow"><Activity size={15}/> FICTIONAL EXAMPLES</span><h2>Questions people can answer</h2></div><div className="section-title-actions"><ModeBadge/><Link href="/app/explore" className="button button-neutral">Explore questions</Link></div></div>
         <div className="feature-grid">{examples.map(({icon:Icon,text,place,category,className,count,age},i)=><Link className="preview-card panel" key={text} href={demo?"/app/questions/00000000-0000-4000-8000-"+[1000,1003,1002][i].toString(16).padStart(12,"0"):"/app/explore"}>
           <div className="preview-meta"><span className={`tile-icon ${className}`}><Icon size={19}/></span><span className="category-tag">{category}</span><span className="preview-time"><Clock3 size={13}/>{age}</span></div>
           <h3>{text}</h3><p><MapPin size={15}/>{place}</p>

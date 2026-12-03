@@ -1,10 +1,10 @@
-import express from 'express';import path from 'node:path';import crypto from 'node:crypto';
+import express from 'express';import path from 'node:path';import crypto from 'node:crypto';import {promisify} from 'node:util';
 import {LOCATIONS,TTL,PRESENCE,clean,validLocation,eligible,blocked,fallback,status} from './core.js';
-import {firebaseEnabled,firebaseConfig,verify,get,put,change,questions} from './store.js';
+import {firebaseEnabled,firebaseConfig,verify,get,put,change,questions,remove} from './store.js';
 import {aiEnabled,classify,summarize} from './ai.js';
 const app=express();const port=Number(process.env.PORT||3000);
-const campus=process.env.CAMPUS_NAME||'College Campus',code=process.env.CAMPUS_CODE||'CAMPUS';
-if(firebaseEnabled&&(!process.env.CAMPUS_CODE||code==='CAMPUS'))throw Error('Set a private CAMPUS_CODE for Firebase mode.');
+const campus=process.env.CAMPUS_NAME||'College Campus';
+if(process.env.RENDER)app.set('trust proxy',1);
 app.disable('x-powered-by');app.use(express.json({limit:'160kb'}));app.use('/api',(req,res,next)=>{res.set('Cache-Control','no-store');next();});
 const fail=(message,status=400)=>Object.assign(new Error(message),{status});
 const route=fn=>(req,res,next)=>Promise.resolve(fn(req,res)).catch(next);
@@ -12,16 +12,30 @@ const hash=s=>crypto.createHash('sha256').update(s).digest('hex');
 const limits=new Map();
 function limit(key,max,ms){const now=Date.now();let v=limits.get(key);if(!v||now>v.until)v={count:0,until:now+ms};v.count++;limits.set(key,v);if(v.count>max)throw fail('Too many requests. Try again shortly.',429);}
 function bearer(req){return (req.headers.authorization||'').replace(/^Bearer /,'');}
-async function identity(req){const token=bearer(req);if(!token)throw fail('Sign in first.',401);if(firebaseEnabled){try{const a=await verify(token);if(a.firebase?.sign_in_provider!=='google.com')throw Error();return {id:a.uid,name:clean(a.name||'Member',60)};}catch{throw fail('Please sign in again.',401);}}if(!/^[a-f0-9]{64}$/.test(token))throw fail('Invalid session.',401);const p=await get('profiles',hash(token));if(!p)throw fail('Session expired.',401);return {id:p.id,name:p.name};}
-async function member(req){const i=await identity(req);const p=await get('profiles',i.id);if(!p)throw fail('Join the campus first.',403);return p;}
-app.get('/api/config',(req,res)=>res.json({campus,locations:LOCATIONS,firebase:firebaseConfig,aiEnabled,mode:firebaseEnabled?'firebase':'local'}));
-app.post('/api/join',route(async(req,res)=>{
- limit('join:'+req.ip,30,60000);if(req.body.code!==code)throw fail('Incorrect campus code.',403);
- let id,name,token;
- if(firebaseEnabled){const i=await identity(req);id=i.id;name=i.name;}else{name=clean(req.body.name,60);if(name.length<2)throw fail('Enter your name.');token=crypto.randomBytes(32).toString('hex');id=hash(token);}
- const p=await change('profiles',id,old=>old||{id,name,location:'',checkinUntil:0,createdAt:Date.now()});
- res.json({profile:p,...(token?{token}:{})});
+const scrypt=promisify(crypto.scrypt);
+const emailOf=v=>typeof v==='string'?v.trim().toLowerCase().slice(0,254):'';
+async function issue(profile){const token=crypto.randomBytes(32).toString('hex');await put('sessions',hash(token),{id:profile.id,expires:Date.now()+7*86400000});return {profile,token};}
+async function identity(req){const token=bearer(req);if(!token)throw fail('Sign in first.',401);if(firebaseEnabled){try{const a=await verify(token);if(!['google.com','password'].includes(a.firebase?.sign_in_provider))throw Error();return {id:a.uid,name:clean(a.name||'Member',60)};}catch{throw fail('Please sign in again.',401);}}if(!/^[a-f0-9]{64}$/.test(token))throw fail('Invalid session.',401);const session=await get('sessions',hash(token));if(!session||session.expires<=Date.now())throw fail('Session expired.',401);return {id:session.id};}
+async function member(req){const i=await identity(req);const p=await get('profiles',i.id);if(p)return p;if(firebaseEnabled)return change('profiles',i.id,old=>old||{id:i.id,name:i.name,location:'',checkinUntil:0,createdAt:Date.now()});throw fail('Sign in again.',401);}
+app.get('/api/config',(req,res)=>res.json({campus,locations:LOCATIONS,firebase:firebaseConfig,aiEnabled,mode:firebaseEnabled?'firebase':'shared'}));
+app.get('/api/health',(req,res)=>res.json({ok:true}));
+app.post('/api/register',route(async(req,res)=>{
+ if(firebaseEnabled)throw fail('Use Firebase registration.',400);
+ limit('auth:'+req.ip,12,60000);const email=emailOf(req.body.email),password=req.body.password,name=clean(req.body.name,60);
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||name.length<2||typeof password!=='string'||password.length<8||password.length>128)throw fail('Enter a name, valid email and password of 8–128 characters.');
+ const salt=crypto.randomBytes(16).toString('hex');const digest=(await scrypt(password,salt,64)).toString('hex');const id=crypto.randomUUID();const profile={id,name,location:'',checkinUntil:0,createdAt:Date.now()};
+ await change('accounts',hash(email),old=>{if(old)throw fail('An account with this email already exists.',409);return {id,salt,digest};});
+ await put('profiles',id,profile);res.status(201).json(await issue(profile));
 }));
+app.post('/api/login',route(async(req,res)=>{
+ if(firebaseEnabled)throw fail('Use Firebase sign-in.',400);
+ limit('auth:'+req.ip,12,60000);const email=emailOf(req.body.email),password=req.body.password;
+ if(typeof password!=='string'||password.length>128)throw fail('Invalid email or password.',401);
+ const a=await get('accounts',hash(email));const digest=await scrypt(password,a?.salt||'00000000000000000000000000000000',64);
+ if(!a||!crypto.timingSafeEqual(Buffer.from(a.digest,'hex'),digest))throw fail('Invalid email or password.',401);
+ const profile=await get('profiles',a.id);if(!profile)throw fail('Account unavailable.',401);res.json(await issue(profile));
+}));
+app.post('/api/logout',route(async(req,res)=>{if(!firebaseEnabled&&/^[a-f0-9]{64}$/.test(bearer(req)))await remove('sessions',hash(bearer(req)));res.json({ok:true});}));
 app.get('/api/state',route(async(req,res)=>{
  const p=await member(req);const now=Date.now();const items=(await questions()).map(q=>({...q,status:status(q,now),canRespond:eligible(q,p,now)}));
  res.json({profile:p,questions:items,now});

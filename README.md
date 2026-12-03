@@ -11,7 +11,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000. On two phones connected to the same Wi-Fi as the development computer, open http://COMPUTER_LAN_IP:3000 (find your IP with ipconfig or ip addr; allow port 3000 through the private-network firewall if required). Use two different display names, campus code CAMPUS. Both use the same server and stored data; no simulated replies. Local pilot identities are self-reported, not verified. Do not expose the local pilot to the public internet. The server stores data in .data/state.json, excluded from Git.
+Open http://localhost:3000. On two phones connected to the same Wi-Fi as the development computer, open http://COMPUTER_LAN_IP:3000 (find your IP with ipconfig or ip addr; allow port 3000 through the private-network firewall if required). Create two accounts with different email addresses and passwords. Both use the same server and stored data; no simulated replies. Email ownership is not verified; use test credentials for the pilot. The server stores data in .data/state.json, excluded from Git.
 
 1. On phone B, check in at Library.
 2. On phone A, ask "Is there a free seat in the library?"
@@ -27,9 +27,9 @@ Copy .env.example to .env. Add GEMINI_API_KEY from Google AI Studio and GEMINI_M
 
 ## Enable Google sign-in + shared Firestore
 
-In Firebase console create a project, enable Google under Authentication, create a Web App and Firestore database. Set Firebase configuration values from the web app into .env. Add a server-side service account using GOOGLE_APPLICATION_CREDENTIALS or FIREBASE_SERVICE_ACCOUNT_JSON, never commit credentials. Set a private CAMPUS_CODE (not CAMPUS). Add the deployment domain to Firebase authorized domains. Deploy the provided Firestore rules to a dedicated prototype project (deny direct client access; server uses Admin SDK). The backend checks Google ID tokens, campus membership and check-in eligibility. Data collections are human_api_v2_profiles and human_api_v2_questions. Clients poll the server; Firestore transactions protect against concurrent duplicate responses. This is a single-campus pilot; a future version can add community IDs and separate memberships. Keep the college code private.
+In Firebase console create a project, enable Google under Authentication, create a Web App and Firestore database. Set Firebase configuration values from the web app into .env. Add a server-side service account using GOOGLE_APPLICATION_CREDENTIALS or FIREBASE_SERVICE_ACCOUNT_JSON, never commit credentials. Enable the Email/Password provider as well. No campus code is required. Add the deployment domain to Firebase authorized domains. Deploy the provided Firestore rules to a dedicated prototype project (deny direct client access; server uses Admin SDK). The backend checks Google ID tokens, campus membership and check-in eligibility. Data collections are human_api_v2_profiles and human_api_v2_questions. Clients poll the server; Firestore transactions protect against concurrent duplicate responses. This is a single-campus pilot; a future version can add community IDs and separate memberships. Keep the college code private.
 
-Use HTTPS for public deployments and a Node hosting service that supports a continuously running Express server (e.g. Render or Railway). Configure environment variables in the host dashboard, build with npm install && npm run build, start with npm start. For a production public deployment, use Firebase mode, a private access code, HTTPS and appropriate moderation/rate limits. Google sign-in requires an authorized origin; use the local-name mode for quick LAN demos. GitHub Pages cannot run this Node backend; the old static Pages link is not a live deployment of this version.
+Use HTTPS for public deployments and a Node hosting service that supports a continuously running Express server (e.g. Render or Railway). Configure environment variables in the host dashboard, build with npm install && npm run build, start with npm start. For a production public deployment, use Firebase mode, HTTPS and appropriate moderation/rate limits. Google sign-in requires an authorized origin; use email/password for quick LAN demos. GitHub Pages cannot run this Node backend; the old static Pages link is not a live deployment of this version.
 
 ## Project structure
 
@@ -51,3 +51,6 @@ npm start
 ```
 
 Known limits: local JSON mode is single-process; rate limiting is in-memory; name-only accounts are not secure identity; no guarantee that a human observation is accurate; no push notifications, precise location or advanced moderation. Polling is near-real-time, not push. Gemini and Firebase require credentials for live verification. Older platform source is preserved in archive/full-platform.
+
+## Shared hosting
+The Express server supports email/password registration with salted scrypt password hashes, random expiring session tokens, and shared questions. Set DATABASE_URL to a private PostgreSQL connection string for durable storage. Without DATABASE_URL or Firebase, the JSON store is shared by clients on the same running server but can be erased on free hosting restarts. Do not use this pilot for sensitive personal data. Email ownership, account recovery and production-grade moderation are not implemented in local account mode. Google sign-in requires Firebase credentials.

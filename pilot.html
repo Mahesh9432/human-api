@@ -3,6 +3,7 @@
  const KEY='human-pages-pilot-v1',USER='human-pages-user-v1';
  const read=(k,s)=>{try{return JSON.parse(s.getItem(k))}catch{return null}};
  let data=read(KEY,localStorage)||{}, me=read(USER,sessionStorage),tab='home',chosen='',filter='all',questionText='',questionLocation='',answers={},notice='',pairText='',pairOut='',peer=null,channel=null,connecting=false,connected=false;
+ let auth=null,authSdk=null,authReady=false,googleConfigured=false,authBusy=false;
  const now=()=>Date.now(), id=()=>crypto.randomUUID(), nameOf=l=>places.find(x=>x[0]===l)?.[1]||'Campus';
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const age=t=>{let m=Math.max(0,Math.floor((now()-t)/60000));return m<1?'Just now':m<60?m+' min ago':Math.floor(m/60)+'h ago'};
@@ -38,7 +39,13 @@
  }
  function render(){
  const root=document.getElementById('pilot');
- if(!me){root.innerHTML='<div class="gate"><img src="./public/mark.svg" width="50" alt=""><div class="eyebrow">YOUR WORLD, IN REAL TIME</div><h1>Know before<br>you go<span>.</span></h1><p>Join your campus and ask real people about the places around you.</p><form id="join"><label>Display name<input name="name" required minlength="2" maxlength="60" placeholder="Your name"></label><label>Campus access code<input name="code" required placeholder="CAMPUS"></label><button class="primary wide">Join campus →</button></form><small>Browser pilot · Self-reported identity · No simulated answers</small>'+(notice?'<p class="error">'+esc(notice)+'</p>':'')+'</div>';document.getElementById('join').onsubmit=e=>{e.preventDefault();let fd=new FormData(e.target),n=String(fd.get('name')).trim();if(fd.get('code')!=='CAMPUS'||n.length<2){notice='Enter your name and campus code CAMPUS.';render();return}me={id:id(),name:n,location:'',until:0};saveMe();notice='';render()};return}
+ if(!me){
+  root.innerHTML='<div class="gate"><img src="./public/mark.svg" width="50" alt=""><div class="eyebrow">YOUR WORLD, IN REAL TIME</div><h1>Know before<br>you go<span>.</span></h1><p>Join your campus and ask real people about the places around you.</p>'+
+   (!authReady?'<p class="muted">Checking sign-in settings…</p>':googleConfigured?'<button class="primary wide" id="google-login" '+(authBusy?'disabled':'')+'><span style="font-size:19px;background:white;color:#4285F4;border-radius:4px;padding:0 6px">G</span> '+(authBusy?'Signing in…':'Continue with Google')+' →</button><small>Sign in securely with your Google account. No campus code required.</small>':'<button class="primary wide" disabled>Continue with Google →</button><small>Google sign-in is not configured yet. Try the local browser preview below.</small><form id="join"><label>Display name<input name="name" required minlength="2" maxlength="60" placeholder="Your name"></label><button class="ghost wide">Continue as preview user →</button></form><small>Preview only · Self-reported identity · No verified login</small>')+
+   (notice?'<p class="error" role="alert">'+esc(notice)+'</p>':'')+'</div>';
+  const g=document.getElementById('google-login');if(g)g.onclick=async()=>{if(!auth||authBusy)return;authBusy=true;notice='';render();try{const provider=new authSdk.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});await authSdk.signInWithPopup(auth,provider);}catch(e){notice=e.code==='auth/popup-blocked'?'Allow pop-ups or open this website in Chrome, then try again.':e.code==='auth/unauthorized-domain'?'This website must be authorized in Firebase.':e.code==='auth/popup-closed-by-user'?'Sign-in cancelled. Please try again.':'Google sign-in failed. '+(e.code||'Try again.');}finally{authBusy=false;render()}};
+  const j=document.getElementById('join');if(j)j.onsubmit=e=>{e.preventDefault();let n=String(new FormData(e.target).get('name')).trim();if(n.length<2){notice='Enter your name.';render();return}me={id:id(),name:n.slice(0,60),location:'',until:0,preview:true};saveMe();notice='';render()};return
+ }
  const links=[['home','Home','⌂'],['explore','Explore','↗'],['respond','Respond','◎'],['profile','Profile','◉']];
  const requests=list().filter(eligible),q=data[chosen];
  let body='';
@@ -69,7 +76,7 @@
  if(by('question'))by('question').oninput=e=>questionText=e.target.value;
  if(by('qloc'))by('qloc').onchange=e=>questionLocation=e.target.value;
  if(by('ask'))by('ask').onsubmit=e=>{e.preventDefault();const t=questionText.trim(),l=questionLocation||infer(t);if(t.length<5||!safe(t)||!l){notice='Ask a safe public-facility question and select its location.';render();return}let existing=list().find(q=>fresh(q)&&q.location===l&&norm(q.text)===norm(t));if(existing){chosen=existing.id;questionText='';questionLocation='';notice='Existing fresh question reused.';render();return}let time=now(),item={id:id(),author:me.id,name:me.name,text:t,location:l,time,expires:time+600000,responses:[]};questionText='';questionLocation='';chosen=item.id;notice='';publish(item)};
- if(by('signout'))by('signout').onclick=()=>{closePeer();me=null;sessionStorage.removeItem(USER);chosen='';tab='home';notice='';render()};
+ if(by('signout'))by('signout').onclick=async()=>{try{if(auth)await authSdk.signOut(auth);closePeer();me=null;sessionStorage.removeItem(USER);chosen='';tab='home';notice='';render()}catch(e){notice='Sign-out failed. Try again.';render()}};
  if(by('pair-in'))by('pair-in').oninput=e=>pairText=e.target.value;
  if(by('copy'))by('copy').onclick=async()=>{try{await navigator.clipboard.writeText(pairOut);notice='Code copied.'}catch{by('pair-out').select();notice='Select and copy the code manually.'}render()};
  if(by('invite'))by('invite').onclick=()=>pairAction('invite');
@@ -89,5 +96,13 @@
    else{await peer.setRemoteDescription(decode(pairText,'answer'));notice='Connecting to peer…'}
   }catch(e){closePeer();notice=e.message||'Could not connect.'}finally{render()}
  }
- render();setInterval(()=>{if(!['TEXTAREA','INPUT','SELECT'].includes(document.activeElement?.tagName))render()},15000);
+ async function initAuth(){
+  try{const {default:cfg}=await import('./firebase-public.js');googleConfigured=Boolean(cfg.apiKey&&cfg.authDomain&&cfg.projectId&&cfg.appId);
+   if(!googleConfigured){if(me&&!me.preview){me=null;sessionStorage.removeItem(USER)}authReady=true;render();return}
+   const appSdk=await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js');authSdk=await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js');
+   auth=authSdk.getAuth(appSdk.initializeApp(cfg));await authSdk.setPersistence(auth,authSdk.browserSessionPersistence);
+   authSdk.onAuthStateChanged(auth,user=>{const old=me;if(!user||old?.id!==user.uid)closePeer();me=user?{id:user.uid,name:String(user.displayName||'Member').slice(0,60),location:old?.id===user.uid?old.location:'',until:old?.id===user.uid?old.until:0,preview:false}:null; if(me)saveMe();else sessionStorage.removeItem(USER);authReady=true;render()},()=>{me=null;authReady=true;notice='Could not restore Google sign-in.';render()});
+  }catch(e){me=null;authReady=true;notice='Google sign-in setup could not load. Check Firebase configuration.';render()}
+ }
+ const cached=me;me=null;render();me=cached;initAuth();setInterval(()=>{if(!['TEXTAREA','INPUT','SELECT'].includes(document.activeElement?.tagName))render()},15000);
 })();</script></body></html>

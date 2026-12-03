@@ -10,7 +10,7 @@ export const TTL = 10*60*1000, PRESENCE = 30*60*1000;
 export const clean=(v,n=400)=>typeof v==='string'?v.trim().slice(0,n):'';
 export const validLocation=id=>LOCATIONS.some(l=>l.id===id);
 export function infer(text){
- const x=text.toLowerCase(); const patterns={library:/library|reading room|ग्रंथालय|लायब्ररी/,canteen:/canteen|cafeteria|mess|कॅन्टीन|कैंटीन/,parking:/parking|पार्किंग/,lab:/lab|computer|प्रयोगशाळा/,office:/office|administration|कार्यालय/,bus:/bus|बस/};
+ const x=text.toLowerCase(); const patterns={library:/library|reading room|ग्रंथालय|लायब्ररी/,canteen:/canteen|cafeteria|mess|कॅन्टीन|कैंटीन/,parking:/parking|पार्किंग/,lab:/lab|computer|प्रयोगशाळा/,office:/office|administration|कार्यालय/,bus:/\bbus\b|बस/};
  const matches=Object.keys(patterns).filter(k=>patterns[k].test(x));
  return matches.length===1?matches[0]:'';
 }

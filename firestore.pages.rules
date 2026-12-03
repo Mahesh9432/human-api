@@ -1,0 +1,51 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  function signed() { return request.auth != null; }
+  function own(uid) { return signed() && request.auth.uid == uid; }
+  function location(l) { return l in ['library','canteen','parking','lab','office','bus']; }
+  function profile(uid) { return get(/databases/$(database)/documents/campusProfiles/$(uid)).data; }
+  function question(qid) { return get(/databases/$(database)/documents/campusQuestions/$(qid)).data; }
+  function nameOK(n) { return n is string && n.size() >= 1 && n.size() <= 60; }
+  function textOK(t, min) { return t is string && t.size() >= min && t.size() <= 400; }
+  match /campusProfiles/{uid} {
+   allow get: if own(uid);
+   allow list, delete: if false;
+   allow create: if own(uid) && request.resource.data.keys().hasOnly(['name','location','checkinAt'])
+    && nameOK(request.resource.data.name) && request.resource.data.location == ''
+    && request.resource.data.checkinAt == request.time;
+   allow update: if own(uid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['location','checkinAt'])
+    && (request.resource.data.location == '' || location(request.resource.data.location))
+    && request.resource.data.checkinAt == request.time;
+  }
+  match /campusQuestions/{qid} {
+   allow get: if signed();
+   allow list: if signed() && request.query.limit <= 60;
+   allow create: if signed() && qid.matches('^[a-f0-9-]{36}$')
+    && request.resource.data.keys().hasOnly(['author','name','text','location','time'])
+    && request.resource.data.author == request.auth.uid
+    && request.resource.data.name == profile(request.auth.uid).name
+    && nameOK(request.resource.data.name) && textOK(request.resource.data.text,5)
+    && location(request.resource.data.location) && request.resource.data.time == request.time;
+   allow update, delete: if false;
+  }
+  match /campusObservations/{oid} {
+   allow get: if signed();
+   allow list: if signed() && request.query.limit <= 400;
+   allow create: if signed()
+    && request.resource.data.keys().hasOnly(['questionId','uid','name','text','time'])
+    && request.resource.data.questionId is string
+    && oid == request.resource.data.questionId + '_' + request.auth.uid
+    && request.resource.data.uid == request.auth.uid
+    && request.resource.data.name == profile(request.auth.uid).name
+    && nameOK(request.resource.data.name) && textOK(request.resource.data.text,1)
+    && request.resource.data.time == request.time
+    && question(request.resource.data.questionId).author != request.auth.uid
+    && question(request.resource.data.questionId).time + duration.value(10,'m') > request.time
+    && profile(request.auth.uid).location == question(request.resource.data.questionId).location
+    && profile(request.auth.uid).checkinAt + duration.value(30,'m') > request.time;
+   allow update, delete: if false;
+  }
+  match /{document=**} { allow read, write: if false; }
+ }
+}
